@@ -35,6 +35,8 @@ cp docs/icon/icon_1024.png "$APP/icon.png"
 cp docs/launcher/background.png "$APP/launcher-background.png"  # (the start screen's art)
 cp third_party/fonts/Baloo2/Baloo2-SemiBold.ttf "$APP/"
 cp third_party/fonts/Baloo2/OFL.txt "$APP/Baloo2-OFL.txt"
+cp third_party/fonts/DejaVu/DejaVuSans.ttf "$APP/"  # (the system font substitute where the system has none)
+cp third_party/fonts/DejaVu/LICENSE "$APP/DejaVu-LICENSE.txt"
 cp LICENSE "$APP/LICENSE.txt"
 cp LICENSE-LASRecomp "$APP/LICENSE-LASRecomp.txt"
 

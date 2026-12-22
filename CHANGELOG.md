@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Linux: no more crash at boot without DejaVu Sans** (issue #5, Bazzite): the AppImage brings its own copy of the font,
+  used when the system has none (`FATAL: no usable system font substitute`).
 - **Chinese and Korean text** (issue #2): the game gets a font of the language for its Chinese and Korean shared fonts
   (Windows: Microsoft YaHei, Microsoft JhengHei, Malgun Gothic; Linux: WenQuanYi Zen Hei, if installed) instead of a
   Japanese one, which lacks many characters the game then left out. Dumps of the console's own fonts work too.

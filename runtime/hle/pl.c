@@ -4,7 +4,7 @@
 //     and nintendo_ext_003.bfttf (NintendoExt button glyphs); plain .ttf versions of those names also work
 //  3. a Japanese gothic like UD Shin Go (much closer to the game's look than Arial): Hiragino Sans W4 on macOS,
 //     Yu Gothic Regular / Medium on Windows
-//  4. Arial
+//  4. Arial; on Linux the system's DejaVu Sans, else the copy that comes with the AppImage (third_party/fonts/DejaVu)
 // The Chinese and Korean types have their own lists (the Japanese fonts lack many of their characters, which the game
 // then leaves out): a dump, the Windows font of that language, WenQuanYi Zen Hei on Linux, else the Standard font.
 // .bfttf is the console's obfuscated TTF: 8-byte header (magic, size) then every u32 XORed with a fixed key.
@@ -15,6 +15,7 @@
 #include <strings.h>
 
 #include "../hle.h"
+#include "../paths.h"
 
 typedef struct { uint64_t addr, size; const char *path; } Font;
 // SharedFontType: 0 Standard, 1 ChineseSimple, 2 ChineseSimpleExt, 3 ChineseTraditional, 4 Korean, 5 NintendoExt
@@ -157,6 +158,9 @@ static void load_type(int type) {
     }
     for (const char *const *p = candidates[type]; *p; p++)
         if (load_one(*p, &fonts[type])) return;
+    static char bundled[1100];  // (Font.path points to it) not every distribution has DejaVu Sans: Bazzite, issue #5
+    if (type == 0 && rt_resource("DejaVuSans.ttf", "third_party/fonts/DejaVu/DejaVuSans.ttf", bundled, sizeof bundled) &&
+        load_one(bundled, &fonts[0])) return;
     if (type >= 1 && type <= 4) LOG("[pl] no font for shared font type %d: characters may be missing\n", type);
 }
 
