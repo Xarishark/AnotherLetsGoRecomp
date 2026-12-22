@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Chinese and Korean text** (issue #2): the game gets a font of the language for its Chinese and Korean shared fonts
+  (Windows: Microsoft YaHei, Microsoft JhengHei, Malgun Gothic; Linux: WenQuanYi Zen Hei, if installed) instead of a
+  Japanese one, which lacks many characters the game then left out. Dumps of the console's own fonts work too.
+- **Chinese, Japanese and Korean names** (issue #2): the name entry counts characters, not bytes (a Chinese name was cut
+  after 2 of its 6 characters), shows them instead of `???`, and opens with the name the game had. Deleting with a
+  controller removes a whole character.
+
 ## 0.8.0 (2026-12-18)
 
 - **Cheats**: F12 menu, new **Cheats** tab, every cheat on its own, for Pikachu and Eevee: all shiny, shiny while

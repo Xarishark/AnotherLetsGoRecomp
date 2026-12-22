@@ -12,6 +12,11 @@ bool ui_input_text(const char *label, char *buf, size_t size, ImGuiInputTextFlag
 // true (once) after the on-screen keyboard of the field just drawn with ui_input_text was cancelled
 bool ui_input_text_cancelled(void);
 
+// The length of UTF-8 text as the game counts it, in UTF-16 units (a Chinese character is 1, not its 3 bytes), and the
+// bytes its first max_units take (whole characters only).
+int utf8_units(const char *text);
+int utf8_clamp_bytes(const char *text, int max_units);
+
 // Once per frame, after the rest of the UI, at the root (outside any window), in the context the field was drawn in.
 void osk_draw(ImFont *big, float scale);
 bool osk_is_open(void);
@@ -22,6 +27,6 @@ void osk_cancel(void);  // (menu closed / reboot: drop it, the field keeps its t
 bool ui_text_busy(void);
 
 // The typed text (big font) and the key grid, drawn into the current window: d-pad / stick move, A types, B deletes,
-// Start / + OK; typed keys work too (Enter OK, Esc cancel). text: ASCII, at most max_chars. Returns 1 OK, -1 cancel,
-// 0 still typing.
+// Start / + OK; typed keys work too (Enter OK, Esc cancel). text: UTF-8, at most max_chars (as utf8_units counts) and
+// cap - 1 bytes. Returns 1 OK, -1 cancel, 0 still typing.
 int osk_keys(char *text, size_t cap, int max_chars, bool appearing, float scale, ImFont *big, bool upper_first = true);

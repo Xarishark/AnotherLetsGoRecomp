@@ -86,7 +86,27 @@ static void style_continue(ImGuiStyle &s) {
     c[ImGuiCol_TextSelectedBg] = ImVec4(accent.x, accent.y, accent.z, 0.35f);
 }
 
-UiFonts ui_load_fonts(void) {
+// Merged into the font added last. Each font only adds the characters the ones before it lack. (Any outlines do here,
+// unlike the game's own font engine: runtime/hle/pl.c)
+static void merge_cjk(float px, const ImWchar *ranges) {
+    static const char *const paths[] = {
+        "C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/msyh.ttf", "C:/Windows/Fonts/simhei.ttf", "C:/Windows/Fonts/msjh.ttc",
+        "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msgothic.ttc", "C:/Windows/Fonts/malgun.ttf",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/wqy-zenhei-fonts/wqy-zenhei.ttc", "/usr/share/fonts/wqy-zenhei/wqy-zenhei.ttc"};
+    ImFontConfig cfg;
+    cfg.MergeMode = true;
+    for (const char *p : paths) {
+        if (FILE *fp = fopen(p, "rb")) fclose(fp);
+        else continue;
+        ImGui::GetIO().Fonts->AddFontFromFileTTF(p, px, &cfg, ranges);
+    }
+}
+
+UiFonts ui_load_fonts(const ImWchar *extra) {
     ImGuiIO &io = ImGui::GetIO();
     ImFontConfig cfg;
     cfg.OversampleH = 2;
@@ -102,11 +122,12 @@ UiFonts ui_load_fonts(void) {
         f.big = io.Fonts->AddFontFromFileTTF(p, 56, &cfg, ranges);
         break;
     }
+    if (!f.body) f.body = io.Fonts->AddFontDefault();
+    if (!f.big) f.big = f.body;
+    if (extra && *extra) merge_cjk(56, extra);
     char baloo[1024];
     if (rt_resource("Baloo2-SemiBold.ttf", "third_party/fonts/Baloo2/Baloo2-SemiBold.ttf", baloo, sizeof baloo))
         f.title = io.Fonts->AddFontFromFileTTF(baloo, 50, &cfg, ranges);
-    if (!f.body) f.body = io.Fonts->AddFontDefault();
-    if (!f.big) f.big = f.body;
     if (!f.title || g_ui_lang == 2) f.title = f.body;
     return f;
 }

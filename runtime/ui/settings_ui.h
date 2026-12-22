@@ -13,7 +13,9 @@ void ui_pick_language(void);
 // Fonts into the current context's atlas, built for a 1080 px tall window (ui_scale scales them): Segoe UI Semibold for
 // the text (Latin-1 and Cyrillic) at 34 px, a bigger one, and Baloo 2 for titles at 50 (no Cyrillic: Segoe UI for Russian).
 struct UiFonts { ImFont *body, *big, *title; };
-UiFonts ui_load_fonts(void);
+// extra: more characters for the big font (ImGui glyph ranges, kept by the caller until the atlas is built), taken from
+// the system's Chinese, Japanese and Korean fonts: the whole of them would be a texture of tens of MB.
+UiFonts ui_load_fonts(const ImWchar *extra = NULL);
 // The look of the game's own menus (its Options screen): dark text on white pills over a lime background with gears,
 // the setting under the cursor yellow with a bobbing arrow beside it. ui_style: the colours, rounding and spacing (for
 // 1080 px).

@@ -88,6 +88,25 @@ bool ui_input_text(const char *label, char *buf, size_t size, ImGuiInputTextFlag
     return r;
 }
 
+int utf8_clamp_bytes(const char *text, int max_units) {
+    const char *p = text;
+    for (int units = 0; *p;) {
+        unsigned int cp;
+        int n = ImTextCharFromUtf8(&cp, p, NULL);
+        units += n == 4 ? 2 : 1;
+        if (n <= 0 || units > max_units) break;
+        p += n;
+    }
+    return (int)(p - text);
+}
+
+int utf8_units(const char *text) {
+    int units = 0;
+    for (const char *p = text; *p; p++)
+        if ((*p & 0xC0) != 0x80) units += (unsigned char)*p >= 0xF0 ? 2 : 1;
+    return units;
+}
+
 int osk_keys(char *text, size_t cap, int max_chars, bool appearing, float scale, ImFont *big, bool upper_first) {
     static bool upper = true;
     if (appearing) upper = upper_first;
@@ -97,11 +116,23 @@ int osk_keys(char *text, size_t cap, int max_chars, bool appearing, float scale,
     ImGui::SetKeyOwner(ImGuiKey_GamepadFaceRight, own);
     if (max_chars <= 0 || max_chars > (int)cap - 1) max_chars = (int)cap - 1;
     int len = (int)strlen(text), r = 0;
-    auto add = [&](char ch) { if (len < max_chars) text[len++] = ch, text[len] = 0; };
-    auto del = [&]() { if (len > 0) text[--len] = 0; };
+    auto add_utf8 = [&](const char *ch) {
+        int n = (int)strlen(ch);
+        if (utf8_units(text) + utf8_units(ch) <= max_chars && len + n < (int)cap) memcpy(text + len, ch, (size_t)n + 1), len += n;
+    };
+    auto add = [&](char ch) { char t[2] = {ch, 0}; add_utf8(t); };
+    auto del = [&]() {  // (the whole last character)
+        while (len > 0 && (text[len - 1] & 0xC0) == 0x80) len--;
+        if (len > 0) len--;
+        text[len] = 0;
+    };
 
     // typed on a keyboard while it's up: straight into the text
-    for (ImWchar c : io.InputQueueCharacters) if (c >= 0x20 && c < 0x7f) add((char)c);
+    for (ImWchar c : io.InputQueueCharacters)
+        if ((c >= 0x20 && c < 0x7f) || (c >= 0xA0 && c != IM_UNICODE_CODEPOINT_INVALID)) {
+            char t[5];
+            add_utf8(ImTextCharToUtf8(t, c));
+        }
     io.InputQueueCharacters.resize(0);
     if (ImGui::IsKeyPressed(ImGuiKey_Backspace)) del();
     if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)) r = 1;
@@ -136,7 +167,7 @@ int osk_keys(char *text, size_t cap, int max_chars, bool appearing, float scale,
     if (ImGui::Button("Cancel", ImVec2(k * 2, k))) r = -1;
     ImGui::SameLine();
     if (ImGui::Button("OK", ImVec2(k * 2, k))) r = 1;
-    ImGui::TextDisabled("A  type      B  delete      Start / +  OK      (%d / %d)", len, max_chars);
+    ImGui::TextDisabled("A  type      B  delete      Start / +  OK      (%d / %d)", utf8_units(text), max_chars);
     return r;
 }
 

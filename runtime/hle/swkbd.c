@@ -21,9 +21,20 @@ HLE_FUNC("_ZN2nn5swkbd12ShowKeyboardEPNS0_6StringERKNS0_15ShowKeyboardArgE", swk
     uint32_t off = *(const uint32_t *)(uintptr_t)(arg + 0x3c0), n = *(const uint32_t *)(uintptr_t)(arg + 0x3c4);
     uint64_t wb = LD64(arg + 0x4d0);
     char initial[96] = "";
-    for (uint32_t i = 0; wb && i < n && i < sizeof initial - 1; i++) {
-        uint16_t ch = *(const uint16_t *)(uintptr_t)(wb + off + 2 * i);
-        initial[i] = ch < 0x80 ? (char)ch : '?';
+    for (uint32_t i = 0, k = 0; wb && i < n && k + 4 < sizeof initial; i++) {  // UTF-16 -> UTF-8
+        const uint16_t *src = (const uint16_t *)(uintptr_t)(wb + off);
+        uint32_t cp = src[i];
+        if (!cp) break;
+        if (cp >= 0xD800 && cp < 0xDC00 && i + 1 < n && (src[i + 1] & 0xFC00) == 0xDC00)
+            cp = 0x10000 + ((cp - 0xD800) << 10) + (src[++i] - 0xDC00);
+        else if (cp >= 0xD800 && cp < 0xE000) cp = '?';  // (half a pair)
+        if (cp < 0x80) initial[k++] = (char)cp;
+        else {
+            int more = cp >= 0x10000 ? 3 : cp >= 0x800 ? 2 : 1;
+            initial[k++] = (char)((0xF00 >> more) | (cp >> (6 * more)));
+            while (more--) initial[k++] = (char)(0x80 | ((cp >> (6 * more)) & 0x3F));
+        }
+        initial[k] = 0;
     }
     char text[96];
     int ok = menu_keyboard_run(initial, max_len, text, sizeof text);

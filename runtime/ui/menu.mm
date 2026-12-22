@@ -53,7 +53,7 @@ struct QEvent {
     bool down;
     float value, x, y;
     int button;
-    char text[32];
+    char text[96];  // (an input method sends whole words at once)
 };
 static pthread_mutex_t q_lock = PTHREAD_MUTEX_INITIALIZER;
 static std::vector<QEvent> q_events;
@@ -330,6 +330,30 @@ RT_ON_RESET(menu_reset) {
     pthread_mutex_unlock(&q_lock);
 }
 
+// Characters of the name our fonts don't have (Chinese, Japanese, Korean: typed with an input method, or the name the
+// game had): the fonts are built again with them. Before the frame starts.
+static void keyboard_glyphs(void) {
+    static std::vector<ImWchar> extra;  // glyph ranges, one character each, 0-terminated while the atlas is built
+    size_t had = extra.size();
+    for (const char *p = g_kbd_text; *p;) {
+        unsigned int cp;
+        int n = ImTextCharFromUtf8(&cp, p, NULL);
+        if (n <= 0) break;
+        p += n;
+        if (cp < 0x100 || cp >= 0xFFFD || g_font_big->FindGlyphNoFallback((ImWchar)cp)) continue;
+        bool known = false;  // (asked for already: no font of this system has it)
+        for (ImWchar c : extra) known |= c == cp;
+        if (!known) extra.push_back((ImWchar)cp), extra.push_back((ImWchar)cp);
+    }
+    if (extra.size() == had) return;
+    extra.push_back(0);
+    ImGui::GetIO().Fonts->Clear();
+    UiFonts f = ui_load_fonts(extra.data());
+    g_font = f.body, g_font_big = f.big, g_menu_font = f.title;
+    ImGui_ImplVulkan_CreateFontsTexture();  // (waits for the GPU, then replaces the old one)
+    extra.pop_back();
+}
+
 static void keyboard_draw(ImGuiIO &io, float scale) {
     ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), io.DisplaySize, IM_COL32(16, 22, 36, 160));
     float w = fminf(io.DisplaySize.x * 0.9f, 1100 * scale);
@@ -351,13 +375,18 @@ static void keyboard_draw(ImGuiIO &io, float scale) {
         ImGui::SetNextItemWidth(-1);
         ImGui::PushFont(g_font_big);
         ImGui::InputText("##name", g_kbd_text, (size_t)(g_kbd_max * 4 + 1 < (int)sizeof g_kbd_text ? g_kbd_max * 4 + 1 : sizeof g_kbd_text),
-                         ImGuiInputTextFlags_CallbackCharFilter,
-                         [](ImGuiInputTextCallbackData *d) -> int { return d->EventChar < 0x20 ? 1 : 0; });
+                         ImGuiInputTextFlags_CallbackCharFilter | ImGuiInputTextFlags_CallbackEdit,
+                         [](ImGuiInputTextCallbackData *d) -> int {
+                             if (d->EventFlag == ImGuiInputTextFlags_CallbackCharFilter) return d->EventChar < 0x20 ? 1 : 0;
+                             int n = utf8_clamp_bytes(d->Buf, g_kbd_max);  // (whole characters, not bytes)
+                             if (n < d->BufTextLen) d->DeleteChars(n, d->BufTextLen - n);
+                             return 0;
+                         });
         ImGui::PopFont();
-        if ((int)strlen(g_kbd_text) > g_kbd_max) g_kbd_text[g_kbd_max] = 0;
+        g_kbd_text[utf8_clamp_bytes(g_kbd_text, g_kbd_max)] = 0;
         ImGui::TextDisabled("%s      (%d / %d)", M("Enter  confirms      Esc  cancels", "Enter  confirma      Esc  cancela",
                                                    "Enter  готово      Esc  отмена"),
-                            (int)strlen(g_kbd_text), g_kbd_max);
+                            utf8_units(g_kbd_text), g_kbd_max);
     } else {  // controller: on-screen keyboard (osk.mm)
         int r = osk_keys(g_kbd_text, sizeof g_kbd_text, g_kbd_max, appearing, scale, g_font_big);
         if (r) g_kbd = r > 0 ? 2 : 3;  // (Start / + confirms in menu_handle_event too)
@@ -371,6 +400,8 @@ static void keyboard_draw(ImGuiIO &io, float scale) {
 extern "C" int menu_keyboard_run(const char *initial, int max_len, char *out, int cap) {
     extern void backend_represent(void);
     snprintf(g_kbd_text, sizeof g_kbd_text, "%s", initial ? initial : "");
+    // (test) LARECOMP_KBD_TEXT=<text>: the text the dialog opens with
+    if (getenv("LARECOMP_KBD_TEXT")) snprintf(g_kbd_text, sizeof g_kbd_text, "%s", getenv("LARECOMP_KBD_TEXT"));
     g_kbd_max = max_len > 0 && max_len < (int)sizeof g_kbd_text / 4 ? max_len : 8;
     input_reset();
     g_kbd = 1;
@@ -628,6 +659,7 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     // fonts are built for a ~1080 px tall output; scale to the window (spacing / rounding too)
     static UiScaler scaler;
     float scale = ui_scale(scaler, (float)target_h * (cfg && !open && g_cfg_small ? 0.5f : 1.0f));
+    if (kbd) keyboard_glyphs();
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
 

@@ -977,3 +977,16 @@ Pedido: capturar a qualquer momento da batalha, mais fácil com o selvagem fraco
   sobreposto confirma com o botão de baixo, como no Xbox (`menu.mm`). Remapeamentos da página Controles continuam valendo.
 - **Teste.** O `ini` carrega o layout (log `[input] controller layout: Nintendo with A / B swapped`) e o launcher mostra a
   opção. Os botões de um controle físico não foram apertados no teste automático (o `LARECOMP_INPUT` não passa pelo mapa).
+
+## Issue #2 (AnotherLetsGoRecomp): texto e nomes em chinês e coreano (22/12/2026)
+- **Sintoma** (Raven1016): em chinês simplificado faltavam caracteres nas falas; o nome parava em 2 caracteres e aparecia
+  como `???`.
+- **Causa.** (1) `pl.c` entregava a mesma fonte japonesa para todos os tipos de fonte compartilhada; (2) o teclado do nome
+  limitava bytes UTF-8, não caracteres (6 = 2 caracteres chineses); (3) a fonte do menu só tinha latim e cirílico; (4)
+  `swkbd.c` trocava por `?` o que não fosse ASCII no nome inicial.
+- **Correção.** Uma lista de fontes por tipo (só contornos TrueType); o limite conta unidades UTF-16; os caracteres que
+  faltam na fonte do menu entram no atlas quando aparecem (`keyboard_glyphs`, `menu.mm`); UTF-16 -> UTF-8 no nome inicial.
+- **Atenção.** O jogo pede os tipos 4, 3, 2 e 1 no boot em **qualquer** idioma: uma fonte que derrube o motor de fontes
+  derruba o jogo para todos (`LARECOMP_FONT` substitui todas).
+- **Teste** (Linux, Pikachu, WenQuanYi Zen Hei): jogo novo em chinês simplificado até o quarto, nome de 6 caracteres nas
+  falas; nome em coreano no teclado; inglês sem mudança visível. As fontes do Windows não foram testadas aqui.
