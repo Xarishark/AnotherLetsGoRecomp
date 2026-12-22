@@ -989,4 +989,5 @@ Pedido: capturar a qualquer momento da batalha, mais fácil com o selvagem fraco
 - **Atenção.** O jogo pede os tipos 4, 3, 2 e 1 no boot em **qualquer** idioma: uma fonte que derrube o motor de fontes
   derruba o jogo para todos (`LARECOMP_FONT` substitui todas).
 - **Teste** (Linux, Pikachu, WenQuanYi Zen Hei): jogo novo em chinês simplificado até o quarto, nome de 6 caracteres nas
-  falas; nome em coreano no teclado; inglês sem mudança visível. As fontes do Windows não foram testadas aqui.
+  falas; nome em coreano no teclado; inglês sem mudança visível. Windows 11 26H2 (Raven1016):
+  chinês simplificado e tradicional completos, nome de 6 caracteres; textos em coreano não conferidos.
