@@ -283,13 +283,6 @@ static int prepare_kept(void) {
     return 0;
 }
 
-// Written after a setup that worked: the one file recomplauncher.json's prepare.done names, whichever game it was (the
-// launcher wants every file listed there, so a file of each game would leave one game alone never set up).
-static void prepare_mark(void) {
-    FILE *f = fopen("extracted/prepare.done", "wb");
-    if (f) fputs(RT_APP_VERSION "\n", f), fclose(f);
-}
-
 int main(int argc, char **argv) {
     const char *prepare_game = NULL, *only = NULL;
     bool prepare = false;
@@ -315,10 +308,9 @@ int main(int argc, char **argv) {
         if (prepare_game && *prepare_game && realpath(prepare_game, game_abs)) prepare_game = game_abs;  // (before the chdir)
         rt_paths_init();
         setvbuf(stdout, NULL, _IOLBF, 0);
-        bool single = !only && prepare_game && *prepare_game;  // (--game: extracted/, for either game)
         if (only) setup_select(only);
-        int code = only || single ? prepare_main(prepare_game, only ? only : "game") : prepare_kept();
-        if (!code && !single) prepare_mark();
+        bool folder = prepare_game && *prepare_game;  // (--game: extracted/, for either game)
+        int code = only || folder ? prepare_main(prepare_game, only ? only : "game") : prepare_kept();
         fflush(stderr);
         exit(code);
     }
