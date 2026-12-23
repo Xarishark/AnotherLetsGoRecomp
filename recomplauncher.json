@@ -29,7 +29,6 @@
     "program": ["AnotherLetsGoRecomp.exe", "AnotherLetsGoRecomp-Linux-x86_64.AppImage", "AppRun"],
     "args": ["--prepare", "--pikachu={input:pikachu}", "--eevee={input:eevee}"],
     "label": "Setting up your game files and building the game code",
-    "done": ["{data}/extracted/prepare.done"],
     "keeps_copy": true
   },
   "games": [
