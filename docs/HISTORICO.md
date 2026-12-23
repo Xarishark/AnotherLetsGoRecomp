@@ -999,8 +999,9 @@ Pedido: capturar a qualquer momento da batalha, mais fácil com o selvagem fraco
   para `extracted/pikachu` ou `extracted/eevee`, ou ficam em `extracted/` quando ela já tem esse jogo (instalação da 0.8.0;
   nada é movido). `--prepare` sem pasta reconstrói o código de todos os jogos já configurados. Sem os argumentos novos, tudo
   como antes. Saves, configurações, mods e cache não mudam de lugar.
-- **Atenção.** O launcher exige **todos** os arquivos de `prepare.done`: por isso um só, `extracted/prepare.done`, escrito
-  quando qualquer um dos jogos termina.
+- **Atenção.** Sem `prepare.done` no `recomplauncher.json`: o launcher guarda por jogo o que já foi configurado, e basta o
+  passo terminar com 0. Um arquivo comum aos dois faria uma pasta trazida para a biblioteca contar como configurada para
+  ambos.
 - **Teste** (Windows e Linux, arquivos de mentira e gerador/compilador substitutos): configurar um, depois o outro; pasta do
   jogo errado; falha no meio; versão nova sem a cópia original; pasta da 0.8.0. Tela inicial no Linux (llvmpipe). Sem cópia
   dos jogos: jogar de verdade não foi testado.
