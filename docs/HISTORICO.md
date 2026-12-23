@@ -991,3 +991,16 @@ Pedido: capturar a qualquer momento da batalha, mais fácil com o selvagem fraco
 - **Teste** (Linux, Pikachu, WenQuanYi Zen Hei): jogo novo em chinês simplificado até o quarto, nome de 6 caracteres nas
   falas; nome em coreano no teclado; inglês sem mudança visível. Windows 11 26H2 (Raven1016):
   chinês simplificado e tradicional completos, nome de 6 caracteres; textos em coreano não conferidos.
+
+## RecompLauncher: Pikachu e Eevee como dois jogos (23/12/2026)
+- **Pedido.** Um item por jogo no RecompLauncher (lista `games` do `recomplauncher.json`), na mesma instalação. Antes era um
+  item só e `extracted/` guardava um jogo de cada vez.
+- **Mudança.** `--pikachu[=<pasta>]` / `--eevee[=<pasta>]` (`setup_select`, `gamesetup.c`) escolhem o jogo: os arquivos vão
+  para `extracted/pikachu` ou `extracted/eevee`, ou ficam em `extracted/` quando ela já tem esse jogo (instalação da 0.8.0;
+  nada é movido). `--prepare` sem pasta reconstrói o código de todos os jogos já configurados. Sem os argumentos novos, tudo
+  como antes. Saves, configurações, mods e cache não mudam de lugar.
+- **Atenção.** O launcher exige **todos** os arquivos de `prepare.done`: por isso um só, `extracted/prepare.done`, escrito
+  quando qualquer um dos jogos termina.
+- **Teste** (Windows e Linux, arquivos de mentira e gerador/compilador substitutos): configurar um, depois o outro; pasta do
+  jogo errado; falha no meio; versão nova sem a cópia original; pasta da 0.8.0. Tela inicial no Linux (llvmpipe). Sem cópia
+  dos jogos: jogar de verdade não foi testado.

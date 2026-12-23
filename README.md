@@ -109,8 +109,9 @@ Needs clang, lld, SDL3, shaderc, the Vulkan headers and loader, patchelf.
 
 [RecompLauncher](https://recomplauncher.com) installs and updates AnotherLetsGoRecomp from the releases and sets it up for
 you: point it at your extracted game folder, it checks the game, copies the files and builds the game code (the same
-setup as the start screen, run as `AnotherLetsGoRecomp --prepare --game=<folder>`), then Play starts straight into the game.
-The main settings are on the game's page. Under the launcher everything (game files, saves, settings, mods, cache, the
+setup as the start screen, run as `AnotherLetsGoRecomp --prepare --pikachu=<folder>` or `--eevee=<folder>`), then Play
+starts straight into the game. *Pikachu* and *Eevee* are two games there, each set up from its own folder, and one install
+holds both; they share the settings and the mods. The main settings are on the game's page. Under the launcher everything (game files, saves, settings, mods, cache, the
 log) goes into the game's `recompdata` folder, which the launcher backs up and moves with the game.
 
 ## Multiplayer

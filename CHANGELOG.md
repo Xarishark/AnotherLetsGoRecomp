@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **RecompLauncher: Pikachu and Eevee are two games**, each with its own tile, setup and save backups, in one install. If you
+  already set one up there, its files, saves and settings stay where they are and only its game code is built again, as
+  after every update; save backups made before stay with the release, not with the game's tile. New, only used by the
+  launcher: `--pikachu` / `--eevee` (`--prepare --pikachu=<folder>`, `--play --pikachu`) keep each game in a folder of its
+  own, `extracted/pikachu` and `extracted/eevee`. Started on its own, nothing changes: one folder for each game.
 - **Linux: no more crash at boot without DejaVu Sans** (issue #5, Bazzite): the AppImage brings its own copy of the font,
   used when the system has none (`FATAL: no usable system font substitute`).
 - **Chinese and Korean text** (issue #2): the game gets a font of the language for its Chinese and Korean shared fonts
