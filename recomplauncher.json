@@ -5,12 +5,20 @@
   "repo": "WeslieDE/AnotherLetsGoRecomp",
   "inputs": [
     {
-      "id": "game",
+      "id": "pikachu",
       "role": "game",
-      "label": "Your extracted Pokémon: Let's Go, Pikachu! or Let's Go, Eevee! (the folder with exefs and romfs, or romfs.bin)",
+      "label": "Your extracted Pokémon: Let's Go, Pikachu! (the folder with exefs and romfs, or romfs.bin)",
       "help": "Extract it from your own copy: Ryujinx (right-click the game, Extract Data: ExeFS and RomFS) or hactool with your Switch's keys. Any version works.",
       "formats": [{ "type": "folder" }],
-      "check": { "ids": ["010003F003A34000", "0100187003A36000"] }
+      "check": { "ids": ["010003F003A34000"] }
+    },
+    {
+      "id": "eevee",
+      "role": "game",
+      "label": "Your extracted Pokémon: Let's Go, Eevee! (the folder with exefs and romfs, or romfs.bin)",
+      "help": "Extract it from your own copy: Ryujinx (right-click the game, Extract Data: ExeFS and RomFS) or hactool with your Switch's keys. Any version works.",
+      "formats": [{ "type": "folder" }],
+      "check": { "ids": ["0100187003A36000"] }
     }
   ],
   "start": {
@@ -19,11 +27,29 @@
   },
   "prepare": {
     "program": ["AnotherLetsGoRecomp.exe", "AnotherLetsGoRecomp-Linux-x86_64.AppImage", "AppRun"],
-    "args": ["--prepare", "--game={input:game}"],
+    "args": ["--prepare", "--pikachu={input:pikachu}", "--eevee={input:eevee}"],
     "label": "Setting up your game files and building the game code",
-    "done": ["{data}/extracted/setup.done", "{data}/extracted/romfs.bin"],
+    "done": ["{data}/extracted/prepare.done"],
     "keeps_copy": true
   },
+  "games": [
+    {
+      "id": "pikachu",
+      "name": "Pokémon: Let's Go, Pikachu!",
+      "console": "switch",
+      "args": ["--pikachu"],
+      "inputs": ["pikachu"],
+      "saves": ["{data}/save-pikachu"]
+    },
+    {
+      "id": "eevee",
+      "name": "Pokémon: Let's Go, Eevee!",
+      "console": "switch",
+      "args": ["--eevee"],
+      "inputs": ["eevee"],
+      "saves": ["{data}/save"]
+    }
+  ],
   "config": [
     {
       "id": "main",
