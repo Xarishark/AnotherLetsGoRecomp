@@ -214,7 +214,7 @@ static void game_files_section(SDL_Window *win) {
     }
     bool ready = setup_ready();
     if (ready) {
-        const char *name = game_name("extracted/exefs");
+        const char *name = game_name(setup_exefs());
         ImGui::TextColored(k_green, g_pt ? "Pokémon: Let's Go, %s! - pronto para jogar" : "Pokémon: Let's Go, %s! - ready to play",
                            name ? name : "Eevee");
         if (ui_button(T("Change folder...", "Trocar pasta..."))) SDL_ShowOpenFolderDialog(picked_game, NULL, win, NULL, false);
@@ -620,7 +620,7 @@ extern "C" void launcher_lg_run(const char *root) {
         g_scale = ui_scale(scaler, io.DisplaySize.y * 0.92f);
         ImGui::NewFrame();
         float s = g_scale;
-        bool known = !setup_ready() || game_build("extracted/exefs") != GAME_BUILD_OTHER;
+        bool known = !setup_ready() || game_build(setup_exefs()) != GAME_BUILD_OTHER;
         const char *only = T("Only with Eevee 1.0.0 or 1.0.2, or Pikachu 1.0.0, for now.",
                              "Por enquanto só no Eevee 1.0.0 ou 1.0.2, ou no Pikachu 1.0.0.");
         const char *names[NTABS] = {T("Game", "Jogo"), T("Graphics", "Gráficos"), T("Image and sound", "Imagem e som"),
@@ -702,7 +702,7 @@ extern "C" void launcher_lg_run(const char *root) {
                 ImGui::SetNextItemWidth(menu_w - 14 * u);
                 ImGui::ProgressBar(setup_progress(), ImVec2(menu_w - 14 * u, 8 * u), "");
             } else if (ready) {
-                const char *name = game_name("extracted/exefs");
+                const char *name = game_name(setup_exefs());
                 ImGui::TextColored(UI_GREEN_TEXT, g_pt ? "Pokémon: Let's Go, %s! - pronto para jogar" : "Pokémon: Let's Go, %s! - ready to play",
                                    name ? name : "Eevee");
             } else {

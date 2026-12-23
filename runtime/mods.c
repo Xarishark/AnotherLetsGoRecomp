@@ -33,7 +33,7 @@ static bool find_romfs(const char *dir, int depth, char *out, size_t cap) {
     snprintf(p, sizeof p, "%s/romfs", dir);  // (RomFs / romfs: Windows names ignore case)
     if (is_dir(p)) { snprintf(out, cap, "%s", p); return true; }
     if (depth <= 0) return false;
-    const char *name = game_name("extracted/exefs");
+    const char *name = game_name(setup_exefs());
     bool pikachu = name && !strcmp(name, "Pikachu");
     snprintf(p, sizeof p, "%s/%s", dir, pikachu ? PIKACHU_TITLE : EEVEE_TITLE);
     if (is_dir(p) && find_romfs(p, depth - 1, out, cap)) return true;

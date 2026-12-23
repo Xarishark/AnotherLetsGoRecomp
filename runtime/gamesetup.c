@@ -21,7 +21,6 @@
 #include "platform.h"
 #include "romfs_build.h"
 
-#define ROOT "extracted"  // (in the data root, the working directory)
 // The two games (program ids, main.npdm's ACI0), any version. The 60 fps and wild battles options and the generator's
 // instruction patches are addresses in the main: only the builds with address tables get them (game_build).
 #define TITLE_EEVEE 0x0100187003A36000ull
@@ -35,10 +34,28 @@ static _Atomic float g_progress;
 static _Atomic bool g_running;
 static char g_folder[1024];
 
+// Where the game is set up (in the data root, the working directory): extracted/, for either game, or a folder of its
+// own when the game is named (setup_select).
+static char g_dir[32] = "extracted";
+static uint64_t g_title;  // the only game that goes there (0: either)
+static const char *in_dir(const char *name) {  // a file in it (good until this thread's 8th call after)
+    static _Thread_local char buf[8][96];
+    static _Thread_local unsigned next;
+    char *p = buf[next++ % 8];
+    snprintf(p, sizeof buf[0], "%s/%s", g_dir, name);
+    return p;
+}
+static void make_dir(void) {
+    mkdir("extracted", 0755);
+    mkdir(g_dir, 0755);
+}
+const char *setup_dir(void) { return g_dir; }
+const char *setup_exefs(void) { return in_dir("exefs"); }
+
 static bool image_ok(void);
 static bool is_file(const char *p);
 int setup_state(void) {  // (idle with a romfs.bin set up before that can't be read: say so, the setup is to be done again)
-    if (g_state == SETUP_IDLE && !g_running && is_file(ROOT "/romfs.bin") && !image_ok()) return SETUP_FAIL_IMAGE;
+    if (g_state == SETUP_IDLE && !g_running && is_file(in_dir("romfs.bin")) && !image_ok()) return SETUP_FAIL_IMAGE;
     return g_state;
 }
 float setup_progress(void) { return g_progress; }
@@ -70,7 +87,18 @@ static uint64_t program_id(const char *exefs) {
 
 static bool game_ok(const char *exefs) {
     uint64_t id = program_id(exefs);
-    return id == TITLE_EEVEE || id == TITLE_PIKACHU;
+    return g_title ? id == g_title : id == TITLE_EEVEE || id == TITLE_PIKACHU;
+}
+
+void setup_select(const char *game) {
+    g_title = !game ? 0 : !strcmp(game, "pikachu") ? TITLE_PIKACHU : TITLE_EEVEE;
+    snprintf(g_dir, sizeof g_dir, "extracted");
+    if (!game) return;
+    char own[32], exefs[64];
+    snprintf(own, sizeof own, "extracted/%s", game);
+    snprintf(exefs, sizeof exefs, "%s/exefs", own);
+    // (extracted/ itself when it holds this game: set up there before each game had its own folder)
+    if (program_id(exefs) == g_title || program_id("extracted/exefs") != g_title) snprintf(g_dir, sizeof g_dir, "%s", own);
 }
 
 int game_build(const char *exefs) {
@@ -119,15 +147,15 @@ const char *game_name(const char *exefs) {
 // read with 2002-6063, issue #31: set up again instead)
 static bool image_ok(void) {
     char why[128];
-    return romfs_image_ok(ROOT "/romfs.bin", why, sizeof why);
+    return romfs_image_ok(in_dir("romfs.bin"), why, sizeof why);
 }
 
 bool setup_ready(void) {
-    return game_ok(ROOT "/exefs") && image_ok() && gamelib_present(ROOT);
+    return game_ok(in_dir("exefs")) && image_ok() && gamelib_present(g_dir);
 }
 
 bool setup_needs_build(void) {
-    return game_ok(ROOT "/exefs") && image_ok() && !gamelib_present(ROOT);
+    return game_ok(in_dir("exefs")) && image_ok() && !gamelib_present(g_dir);
 }
 
 typedef struct { char exefs[1024], romfs[1024], romfs_bin[1024]; bool package; } Found;
@@ -173,7 +201,7 @@ static void find_game(const char *dir, int depth, Found *f) {
 // ---- setup.done (RecompLauncher's prepare step, runtime/main.c): written last when a setup finished, removed first
 // when one starts, so a setup cut short never looks finished. It says which copy the game files came from: the picked
 // folder, its exefs/main and the size of its RomFS (a re-extracted, complete romfs/ differs), and the app version.
-#define DONE_FILE ROOT "/setup.done"
+#define DONE_FILE in_dir("setup.done")
 
 static void tree_size(const char *dir, int depth, uint64_t *files, uint64_t *bytes) {
     DIR *d = depth < 16 ? opendir(dir) : NULL;
@@ -214,10 +242,10 @@ static bool read_done(char *out, size_t n) {
 }
 
 static void write_done(const char *id) {
-    FILE *f = fopen(DONE_FILE ".tmp", "wb");
+    FILE *f = fopen(in_dir("setup.done.tmp"), "wb");
     if (!f) return;
     fputs(id, f);
-    if (fclose(f) == 0) rename(DONE_FILE ".tmp", DONE_FILE);
+    if (fclose(f) == 0) rename(in_dir("setup.done.tmp"), DONE_FILE);
 }
 
 bool setup_done(void) { return setup_ready() && is_file(DONE_FILE); }
@@ -248,7 +276,7 @@ static bool build_code(void) {
     GameBuildOpts o = {build_progress, cores < ram_gb - 2 ? cores : ram_gb - 2 > 1 ? ram_gb - 2 : 1};
     char why[256] = "";
     g_state = SETUP_READING;
-    if (!gamebuild_run(ROOT, &o, why, sizeof why)) {
+    if (!gamebuild_run(g_dir, &o, why, sizeof why)) {
         LOG("[setup] game code: %s\n", why);
         g_state = SETUP_FAIL_BUILD;
         return false;
@@ -284,14 +312,14 @@ static void *setup_thread(void *arg) {
     else {
         // (the picked folder can't be our own copy: setting up again deletes that first)
         char a[4096], b[4096];
-        mkdir(ROOT, 0755);
-        if (realpath(f.exefs, a) && realpath(ROOT, b) && !strncmp(a, b, strlen(b)))
+        make_dir();
+        if (realpath(f.exefs, a) && realpath(g_dir, b) && !strncmp(a, b, strlen(b)))
             snprintf(f.exefs, sizeof f.exefs, "%s", ""), g_state = SETUP_FAIL_NOT_FOUND;
     }
     if (g_state >= SETUP_FAIL_NOT_FOUND) { g_running = false; return NULL; }
 
-    rt_remove_game_files(ROOT);  // (an earlier or interrupted setup's; setup.done too)
-    mkdir(ROOT, 0755);
+    rt_remove_game_files(g_dir);  // (an earlier or interrupted setup's; setup.done too)
+    make_dir();
     static char id[8192];
     source_id(&f, id, sizeof id);  // (before copying: the picked copy as it was)
     g_state = SETUP_COPYING;
@@ -299,28 +327,28 @@ static void *setup_thread(void *arg) {
     bool ok = true;
     if (!strcmp(f.exefs, f.romfs)) {  // (a flat dump, main next to bin/: only the six code files, not the whole RomFS)
         static const char *const code[] = {"main", "main.npdm", "rtld", "sdk", "subsdk0", "subsdk1"};
-        mkdir(ROOT "/exefs", 0755);
+        mkdir(in_dir("exefs"), 0755);
         for (size_t i = 0; ok && i < sizeof code / sizeof *code; i++) {
             char src[1100], dst[1100];
             snprintf(src, sizeof src, "%s/%s", f.exefs, code[i]);
-            snprintf(dst, sizeof dst, ROOT "/exefs/%s", code[i]);
+            snprintf(dst, sizeof dst, "%s/exefs/%s", g_dir, code[i]);
             ok = is_file(src) && romfs_copy_file(src, dst, copy_progress);
         }
     } else
-        ok = romfs_copy_tree(f.exefs, ROOT "/exefs", copy_progress);
+        ok = romfs_copy_tree(f.exefs, in_dir("exefs"), copy_progress);
     if (ok && f.romfs_bin[0]) {
         g_phase0 = 0.01f, g_phase1 = 0.15f;
-        ok = romfs_copy_file(f.romfs_bin, ROOT "/romfs.bin", copy_progress);
+        ok = romfs_copy_file(f.romfs_bin, in_dir("romfs.bin"), copy_progress);
     } else if (ok) {
         g_state = SETUP_IMAGE;
         g_phase0 = 0.01f, g_phase1 = 0.15f;
         char why[256] = "";
-        ok = romfs_build(f.romfs, ROOT "/romfs.bin", copy_progress, why, sizeof why);
+        ok = romfs_build(f.romfs, in_dir("romfs.bin"), copy_progress, why, sizeof why);
         if (!ok) LOG("[setup] romfs image: %s\n", why);
     }
     char why[128];
     if (!ok) g_state = SETUP_FAIL_COPY;
-    else if (!romfs_image_ok(ROOT "/romfs.bin", why, sizeof why)) {
+    else if (!romfs_image_ok(in_dir("romfs.bin"), why, sizeof why)) {
         LOG("[setup] the game data image %s: %s\n", f.romfs_bin[0] ? f.romfs_bin : "(built)", why);
         g_state = SETUP_FAIL_IMAGE;
     } else if (build_code()) g_state = setup_ready() ? SETUP_DONE : SETUP_FAIL_BUILD;

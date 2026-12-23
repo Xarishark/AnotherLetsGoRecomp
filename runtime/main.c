@@ -169,6 +169,27 @@ static void boot(const char *root) {
 // game up from the player's extracted folder into <data root>/extracted and builds the game code, like the start
 // screen's setup (runtime/gamesetup.c), printing "progress <0..1> <text>" lines on stdout. Without --game it rebuilds
 // from the files a setup kept there (a new release). Exit 0: ready; a wrong folder: "wrong-input game <why>", exit 2.
+// `--pikachu[=<folder>]` / `--eevee[=<folder>]` instead of --game: only that game, in its own folder (setup_select), and
+// "wrong-input pikachu ..." / "eevee". With neither, every game set up here is brought up to date.
+static const char *const k_games[] = {"pikachu", "eevee"};
+enum { NGAMES = sizeof k_games / sizeof *k_games };
+
+static const char *game_arg(const char *arg, const char **folder) {
+    for (int i = 0; i < NGAMES; i++) {
+        size_t n = strlen(k_games[i]);
+        if (strncmp(arg, "--", 2) || strncmp(arg + 2, k_games[i], n)) continue;
+        if (!arg[2 + n]) return k_games[i];
+        if (arg[2 + n] == '=') return *folder = arg + 3 + n, k_games[i];
+    }
+    return NULL;
+}
+
+static float g_prepare_from, g_prepare_span = 1;  // (two games in one run: half the bar each)
+static void prepare_progress(float f, const char *text) {
+    printf("progress %.2f %s\n", g_prepare_from + g_prepare_span * f, text);
+    fflush(stdout);
+}
+
 static int prepare_fail(int code, const char *input, const char *why) {
     if (input) printf("wrong-input %s %s\n", input, why);
     else printf("%s\n", why);
@@ -176,18 +197,17 @@ static int prepare_fail(int code, const char *input, const char *why) {
     return code;
 }
 
-static int prepare_main(const char *game) {
-    setvbuf(stdout, NULL, _IOLBF, 0);
-    printf("progress 0 Checking your game files\n");
-    fflush(stdout);
+// input: the launcher's name for the folder (a wrong one is said under it)
+static int prepare_main(const char *game, const char *input) {
+    prepare_progress(0, "Checking your game files");
     if (game && *game) {
         struct stat st;
         if (stat(game, &st) != 0 || !S_ISDIR(st.st_mode))
-            return prepare_fail(2, "game", "Pick the folder with your extracted game (exefs and romfs inside).");
-        if (setup_done_from(game)) return printf("progress 1 Already built\n"), fflush(stdout), 0;
+            return prepare_fail(2, input, "Pick the folder with your extracted game (exefs and romfs inside).");
+        if (setup_done_from(game)) return prepare_progress(1, "Already built"), 0;
         setup_start(game);
     } else if (setup_done()) {
-        return printf("progress 1 Already built\n"), fflush(stdout), 0;
+        return prepare_progress(1, "Already built"), 0;
     } else if (setup_needs_build() || setup_ready()) {
         setup_start(NULL);
     } else {
@@ -206,29 +226,33 @@ static int prepare_main(const char *game) {
         uint64_t now = SDL_GetTicks();
         if (state != last_state || pct != last_pct || now - last_print > 60000) {
             const char *text = state >= 0 && state < (int)(sizeof step / sizeof *step) && step[state] ? step[state] : "Working";
-            printf("progress %.2f %s\n", pct / 100.0, text);
-            fflush(stdout);
+            prepare_progress((float)pct / 100, text);
             last_state = state, last_pct = pct, last_print = now;
         }
         SDL_Delay(250);
     }
     switch (setup_state()) {
     case SETUP_DONE:
-        printf("progress 1 Ready to play\n");
-        fflush(stdout);
+        prepare_progress(1, "Ready to play");
         return 0;
     case SETUP_FAIL_NOT_FOUND:
-        return prepare_fail(2, "game", "No exefs (main, main.npdm) and romfs found in that folder. Pick the folder you "
-                                       "extracted your game to, with exefs and romfs (or romfs.bin) inside.");
+        return prepare_fail(2, input, "No exefs (main, main.npdm) and romfs found in that folder. Pick the folder you "
+                                      "extracted your game to, with exefs and romfs (or romfs.bin) inside.");
     case SETUP_FAIL_PACKAGE:
-        return prepare_fail(2, "game", "That folder has an .xci or .nsp, not extracted files. Extract exefs and romfs "
-                                       "first (Ryujinx: Extract Data, or hactool with your own keys) and pick that folder.");
+        return prepare_fail(2, input, "That folder has an .xci or .nsp, not extracted files. Extract exefs and romfs "
+                                      "first (Ryujinx: Extract Data, or hactool with your own keys) and pick that folder.");
     case SETUP_FAIL_VERSION:
-        return prepare_fail(2, "game", "This isn't Pokemon: Let's Go, Pikachu! or Let's Go, Eevee! (main.npdm has "
-                                       "another program id).");
+        if (!strcmp(input, "pikachu"))
+            return prepare_fail(2, input, "This isn't Pokemon: Let's Go, Pikachu! (main.npdm has another program id). Pick "
+                                          "the folder with your extracted Let's Go, Pikachu!");
+        if (!strcmp(input, "eevee"))
+            return prepare_fail(2, input, "This isn't Pokemon: Let's Go, Eevee! (main.npdm has another program id). Pick "
+                                          "the folder with your extracted Let's Go, Eevee!");
+        return prepare_fail(2, input, "This isn't Pokemon: Let's Go, Pikachu! or Let's Go, Eevee! (main.npdm has "
+                                      "another program id).");
     case SETUP_FAIL_IMAGE:
-        return prepare_fail(2, "game", "The game data (romfs) can't be read: it's cut short or in another format. "
-                                       "Extract it again.");
+        return prepare_fail(2, input, "The game data (romfs) can't be read: it's cut short or in another format. "
+                                      "Extract it again.");
     case SETUP_FAIL_COPY:
         return prepare_fail(3, NULL, "Copying the game files failed. Is the drive full? Free some space and set up again.");
     case SETUP_FAIL_TOOLS:
@@ -240,11 +264,39 @@ static int prepare_main(const char *game) {
     }
 }
 
+// Without a folder: the game code of every game set up here, from the files its setup kept.
+static int prepare_kept(void) {
+    const char *kept[NGAMES];
+    int n = 0;
+    for (int i = 0; i < NGAMES; i++) {
+        setup_select(k_games[i]);
+        if (setup_ready() || setup_needs_build()) kept[n++] = k_games[i];
+    }
+    if (!n) return setup_select(NULL), prepare_main(NULL, "game");  // (says there is none)
+    g_prepare_span = 1.0f / (float)n;
+    for (int i = 0; i < n; i++) {
+        setup_select(kept[i]);
+        g_prepare_from = (float)i * g_prepare_span;
+        int code = prepare_main(NULL, kept[i]);
+        if (code) return code;
+    }
+    return 0;
+}
+
+// Written after a setup that worked: the one file recomplauncher.json's prepare.done names, whichever game it was (the
+// launcher wants every file listed there, so a file of each game would leave one game alone never set up).
+static void prepare_mark(void) {
+    FILE *f = fopen("extracted/prepare.done", "wb");
+    if (f) fputs(RT_APP_VERSION "\n", f), fclose(f);
+}
+
 int main(int argc, char **argv) {
-    const char *prepare_game = NULL;
+    const char *prepare_game = NULL, *only = NULL;
     bool prepare = false;
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--prepare")) prepare = true;
+        const char *g = game_arg(argv[i], &prepare_game);
+        if (g) only = g;
+        else if (!strcmp(argv[i], "--prepare")) prepare = true;
         else if (!strncmp(argv[i], "--game=", 7)) prepare_game = argv[i] + 7;
         else if (!strcmp(argv[i], "--game") && i + 1 < argc) prepare_game = argv[++i];
     }
@@ -262,7 +314,11 @@ int main(int argc, char **argv) {
         static char game_abs[4096];
         if (prepare_game && *prepare_game && realpath(prepare_game, game_abs)) prepare_game = game_abs;  // (before the chdir)
         rt_paths_init();
-        int code = prepare_main(prepare_game);
+        setvbuf(stdout, NULL, _IOLBF, 0);
+        bool single = !only && prepare_game && *prepare_game;  // (--game: extracted/, for either game)
+        if (only) setup_select(only);
+        int code = only || single ? prepare_main(prepare_game, only ? only : "game") : prepare_kept();
+        if (!code && !single) prepare_mark();
         fflush(stderr);
         exit(code);
     }
@@ -273,6 +329,11 @@ int main(int argc, char **argv) {
         else if (argv[i][0] != '-') root = arg_root;
     }
     rt_paths_init();  // the data root becomes the working directory (runtime/paths.h)
+    if (only) {  // (that game; not set up here: the start screen, to pick its folder)
+        setup_select(only);
+        root = setup_dir();
+        if (!setup_ready()) skip_launcher = false;
+    }
     for (bool title = !skip_launcher;;) {
         if (title) {  // start screen: resolution, fullscreen, anti-aliasing, translation, keys (runtime/ui/launcher_lg.mm)
             extern void launcher_lg_run(const char *root);

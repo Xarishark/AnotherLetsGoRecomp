@@ -22,6 +22,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "gamesetup.h"
 #include "hle.h"
 #include "platform.h"
 #include "settings.h"
@@ -600,11 +601,13 @@ static void *generate_thread(void *unused) {
     mkdir(WORK, 0755);
     mkdir(WORK "/in", 0755);
     mkdir(WORK "/out", 0755);
-    FILE *f = fopen("extracted/romfs.bin", "rb");
+    char image[64];
+    snprintf(image, sizeof image, "%s/romfs.bin", setup_dir());
+    FILE *f = fopen(image, "rb");
     ExtractCtx x = {0};
     if (!f || !romfs_each_arc(f, NULL, NULL, &x.total) || !romfs_each_arc(f, extract_arc, &x, NULL) || !g_nitems) {
         if (f) fclose(f);
-        LOG("[ui2x] no interface textures read from extracted/romfs.bin\n");
+        LOG("[ui2x] no interface textures read from %s\n", image);
         g_state = UI2X_FAIL_FILES;
         goto done;
     }

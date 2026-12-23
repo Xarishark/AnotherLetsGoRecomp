@@ -147,12 +147,19 @@ static const char *const GAME_FILES[] = {"exefs", "romfs", "romfs.bin", GAMELIB_
                                          ".extract", "extract.log", "xci_secure", "nso_raw", "update_pfs", ".DS_Store",
                                          "setup.done"};
 
-// game_dir must be <data root>/extracted, a real folder (a dev worktree's symlinked extracted/ is refused)
+// game_dir must be <data root>/extracted or a game's own folder in it (runtime/gamesetup.c), a real folder (a dev
+// worktree's symlinked extracted/ is refused)
 static bool game_dir_ok(const char *game_dir) {
     char want[1100], got[1100];
     snprintf(want, sizeof want, "%s" SEP "extracted", g_root);
-    if (!g_root[0] || is_link(game_dir) || !resolve(game_dir, got, sizeof got)) return false;
-    return path_eq(want, got);
+    if (!g_root[0] || is_link(want) || is_link(game_dir) || !resolve(game_dir, got, sizeof got)) return false;
+    if (path_eq(want, got)) return true;
+    static const char *const games[] = {"pikachu", "eevee"};
+    for (size_t i = 0; i < sizeof games / sizeof *games; i++) {
+        snprintf(want, sizeof want, "%s" SEP "extracted" SEP "%s", g_root, games[i]);
+        if (path_eq(want, got)) return true;
+    }
+    return false;
 }
 
 bool rt_remove_game_file(const char *game_dir, const char *name) {

@@ -28,6 +28,13 @@ enum {
     SETUP_FAIL_IMAGE,       // the game data image (romfs.bin, the picked one or ours) isn't a RomFS the game can read
 };
 
+// Names the game ("pikachu" / "eevee"): its files are then set up in, and played from, a folder of its own,
+// extracted/<game> (or extracted/ itself when that holds this game already), and only this game is taken. Without it,
+// or NULL: extracted/, for either game. Once the data root is the working directory, before anything below.
+void setup_select(const char *game);
+const char *setup_dir(void);    // that folder
+const char *setup_exefs(void);  // its exefs/ (copy it to keep it)
+
 // The game files in <data root>/extracted: ready to play (exefs, romfs.bin and game code built for this version).
 bool setup_ready(void);
 // The game files set up, but no game code built for this version (a new version unzipped over the folder, or the
